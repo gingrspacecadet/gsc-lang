@@ -4,15 +4,21 @@
 #include "common.h"
 #include "string.h"
 
+typedef struct {
+    String data;
+    String path;
+} Source;
+
 typedef struct Lexer {
-    uint8 *start;
-    uint8 *current;
-    uint8 *end;
+    Source *source;
+    size_t offset;
 } Lexer;
 
 #define X_TOKENS    \
     X(TK_NONE)      \
     X(TK_IDENT)     \
+    X(TK_NUMBER)    \
+    X(TK_OP)        \
     X(TK_LPAREN)    \
     X(TK_RPAREN)    \
     X(TK_LBRACE)    \
@@ -37,11 +43,17 @@ String token_type_names[TK_MAX + 1] = {
 #undef X
 
 typedef struct Token {
-    String source;
+    Source *source;
+    String value; // {0} for Nil
     TokenType type;
 } Token;
 
-void lexer_init(Lexer *lexer, String source);
+static inline void lexer_init(Lexer *lexer, Source *source) {
+    *lexer = (Lexer){
+        .offset = 0,
+        .source = source,
+    };
+}
 
 Token lexer_next_token(Lexer *lexer);
 

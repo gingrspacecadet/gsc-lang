@@ -1,94 +1,222 @@
+#include <ctype.h>
+#include "unicode.h"
 #include "lexer.h"
 
-private bool state_is_zero(Lexer *lexer) {
-    if (lexer->start)    return false;
-    if (lexer->current)  return false;
-    if (lexer->end)      return false;
-    return true;
+__attribute_maybe_unused__
+private uint8 peek(Lexer *lexer) {
+    if (lexer->offset >= lexer->source->data.len) return 0;
+
+    return lexer->source->data.ptr[lexer->offset];
 }
 
-private void state_advance_current(Lexer *lexer) {
-    if (lexer->current >= lexer->end) return;
-    lexer->current++;
+__attribute_maybe_unused__
+private uint8 consume(Lexer *lexer) {
+    if (lexer->offset >= lexer->source->data.len) return 0;
+
+    return lexer->source->data.ptr[lexer->offset++];
 }
 
-private void state_advance_start(Lexer *lexer) {
-    lexer->start = lexer->current;
-}
+typedef enum {
+    UDE_OK,
+    UDE_EOF,
+    UDE_INVALID_LEAD_BYTE,
+    UDE_TRUNCATED,
+    UDE_NOT_CONTINUE,
+    UDE_OOB,
+} UTF8DecodeError;
 
-private uint8 state_view_current(Lexer *lexer) {
-    if (lexer->current >= lexer->end) return 0;
-    return *lexer->current;
-}
-
-private inline bool char_is_ident(uint8 c) {
-    return char_is_alpha(c) || c == '_';
-}
-
-private void lex_ident(Lexer *lexer) {
-    uint8 c = state_view_current(lexer);
-    while (char_is_ident(c) || char_is_num(c)) {
-        state_advance_current(lexer);
-        c = state_view_current(lexer);
+private UTF8DecodeError next_codepoint(Lexer *lexer, uint32 *out) {
+    if (lexer->offset >= lexer->source->data.len) {
+        return UDE_EOF;
     }
-}
 
-private void lex_whitespace(Lexer *lexer) {
-    uint8 c = state_view_current(lexer);
-    while (char_is_whitespace(c)) {
-        state_advance_current(lexer);
-        c = state_view_current(lexer);
+    uint64 i = lexer->offset;
+    uint8 b0 = lexer->source->data.ptr[i++];
+
+    uint32 cp;
+    uint32 min;
+    unsigned continuation_count;
+
+    if (b0 < 0x80) {
+        cp = b0;
+        min = 0;
+        continuation_count = 0;
+    } else if ((b0 & 0xE0) == 0xC0) {
+        cp = b0 & 0x1F;
+        min = 0x80;
+        continuation_count = 1;
+    } else if ((b0 & 0xF0) == 0xE0) {
+        cp = b0 & 0x0F;
+        min = 0x800;
+        continuation_count = 2;
+    } else if ((b0 & 0xF8) == 0xF0) {
+        cp = b0 & 0x07;
+        min = 0x10000;
+        continuation_count = 3;
+    } else {
+        return UDE_INVALID_LEAD_BYTE;
     }
-    state_advance_start(lexer);
-}
 
-private inline Token make_token(Lexer *lexer, TokenType type) {
-    return (Token) {
-        .type = type,
-        .source = {
-            .ptr  = lexer->start,
-            .len = lexer->current - lexer->start,
+    for (unsigned n = 0; n < continuation_count; ++n) {
+        if (i >= lexer->source->data.len) {
+            return UDE_TRUNCATED;
         }
+
+        uint8 b = lexer->source->data.ptr[i++];
+        if ((b & 0xC0) != 0x80) {
+            return UDE_NOT_CONTINUE;
+        }
+
+        cp = (cp << 6) | (b & 0x3F);
+    }
+
+    if (cp < min || cp > 0x10FFFF ||
+        (cp >= 0xD800 && cp <= 0xDFFF)) {
+        return UDE_OOB;
+    }
+
+    lexer->offset = i;
+    if (out) *out = cp;
+    return UDE_OK;
+}
+
+
+private bool is_whitespace(uint32 cp) {
+    return (cp >= 0x9 && cp <= 0xD) || cp == 0x85 || cp_is_cat_zl(cp) || cp_is_cat_zp(cp) || cp_is_cat_zs(cp);
+}
+
+#define TOKEN_EOF (Token){.type = TK_EOF, .source = lexer->source}
+#define NEXT_CODEPOINT                          \
+    do {                                        \
+        switch (next_codepoint(lexer, &cp)) {   \
+            case UDE_EOF: return TOKEN_EOF;     \
+            case UDE_OK: break;                 \
+            default: assert(!"Invalid UTF8\n"); \
+        }                                       \
+    } while (0)
+
+private Token handle_ident(Lexer *lexer) {
+    size_t start = lexer->offset;
+
+    next_codepoint(lexer, NULL);
+    size_t chkpt = lexer->offset;
+
+    uint32 cp;
+    NEXT_CODEPOINT;
+    while (cp_is_xid_continue(cp)) {
+        chkpt = lexer->offset;
+        NEXT_CODEPOINT;
+    }
+
+    lexer->offset = chkpt;
+
+    return (Token){
+        .type = TK_IDENT,
+        .source = lexer->source,
+        .value = (String){
+            .ptr = &lexer->source->data.ptr[start],
+            .len = lexer->offset - start,
+        },
     };
 }
 
-void lexer_init(Lexer *lexer, String source) {
-    lexer->start = source.ptr;
-    lexer->current = lexer->start;
-    lexer->end = source.ptr + source.len;
+private Token handle_digit(Lexer *lexer) {
+    size_t start = lexer->offset;
+
+    uint32 cp;
+    NEXT_CODEPOINT;
+    while (cp < 0x80 && isdigit(cp)) {
+        NEXT_CODEPOINT;
+    }
+
+    return (Token){
+        .type = TK_NUMBER,
+        .source = lexer->source,
+        .value = (String){
+            .ptr = &lexer->source->data.ptr[start],
+            .len = lexer->offset - start,
+        },
+    };
+}
+
+private Token handle_op(Lexer *lexer) {
+    size_t start = lexer->offset;
+
+    next_codepoint(lexer, NULL);
+
+    return (Token){
+        .type = TK_OP,
+        .source = lexer->source,
+        .value = (String){
+            .ptr = &lexer->source->data.ptr[start],
+            .len = lexer->offset - start,
+        },
+    };
+}
+
+private bool state_is_zero(Lexer *lexer) {
+    return !lexer || !lexer->source;
 }
 
 Token lexer_next_token(Lexer *lexer) {
     if (state_is_zero(lexer)) assert(!"call lexer_init first");
 
-    Token result = {0};
-    state_advance_start(lexer);
-    lex_whitespace(lexer);
+    size_t start = lexer->offset;
 
-    uint8 c = state_view_current(lexer);
-    state_advance_current(lexer);
+    uint32 cp;
+    NEXT_CODEPOINT;
 
-    switch (c) {
-        case   0: result = make_token(lexer, TK_EOF);       break;
-        case '(': result = make_token(lexer, TK_LPAREN);    break;
-        case ')': result = make_token(lexer, TK_RPAREN);    break;
-        case '{': result = make_token(lexer, TK_LBRACE);    break;
-        case '}': result = make_token(lexer, TK_RBRACE);    break;
-        case ';': result = make_token(lexer, TK_SEMICOLON); break;
-        case '=': result = make_token(lexer, TK_EQ);        break;
-        case '.': result = make_token(lexer, TK_DOT);       break;
-        
-        default: {
-            if (char_is_ident(c)) {
-                lex_ident(lexer);
-                result = make_token(lexer, TK_IDENT);
-            } else {
-                result = make_token(lexer, TK_ERR);
-            }
-
-            break;
+    for (;;) {
+        // Handle whitespace
+        if (is_whitespace(cp)) {
+            while (is_whitespace(cp))
+                next_codepoint(lexer, &cp);
+            continue;
         }
-    }
 
-    return result;
+        // Handle single-line comments
+        if (cp == '/') {
+            uint32 cp2;
+            next_codepoint(lexer, &cp2);
+            if (cp2 == '/') {
+                while (cp != '\n') {
+                    uint32 cp;
+                    NEXT_CODEPOINT;
+                }
+                continue;
+            } else {
+                lexer->offset = start;
+            }
+        }
+
+        if (cp_is_xid_start(cp)) {
+            lexer->offset = start;
+            return handle_ident(lexer);
+        }
+
+        if (cp < 0x80 && isdigit(cp)) {
+            lexer->offset = start;
+            return handle_digit(lexer);
+        }
+
+        switch (cp) {
+            case '{': return (Token){.type = TK_LBRACE,     .source = lexer->source};
+            case '}': return (Token){.type = TK_RBRACE,     .source = lexer->source};
+            case '(': return (Token){.type = TK_LPAREN,     .source = lexer->source};
+            case ')': return (Token){.type = TK_RPAREN,     .source = lexer->source};
+            case '.': return (Token){.type = TK_DOT,        .source = lexer->source};
+            case ';': return (Token){.type = TK_SEMICOLON,  .source = lexer->source};
+            case '=': return (Token){.type = TK_EQ,         .source = lexer->source};
+
+            default: {
+                if (cp_is_cat_p(cp) || cp_is_cat_s(cp)) {
+                    lexer->offset = start;
+                    return handle_op(lexer);
+                }
+
+                assert(!"Unknown character");
+            }
+        }
+
+    }
 }

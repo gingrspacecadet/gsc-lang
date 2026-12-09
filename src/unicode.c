@@ -1,5 +1,5 @@
 #include <string.h>
-#include "common.h"
+#include "unicode.h"
 #include "dcp_table.h"
 #include "dgc_table.h"
 
@@ -86,4 +86,16 @@ bool cp_is_cat_p(uint32 cp) {
 
 bool cp_is_cat_s(uint32 cp) {
     return is_cat(cp, S("S*"));
+}
+
+bool cp_is_cat_zs(uint32 cp) {
+    return is_cat(cp, DGC_CAT_Zs);
+}
+
+bool cp_is_cat_zl(uint32 cp) {
+    return is_cat(cp, DGC_CAT_Zl);
+}
+
+bool cp_is_cat_zp(uint32 cp) {
+    return is_cat(cp, DGC_CAT_Zp);
 }
