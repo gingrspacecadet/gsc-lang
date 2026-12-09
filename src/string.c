@@ -23,6 +23,6 @@ bool char_is_whitespace(uint8 c) {
 
 bool str_eq(String a, String b) {
     if (a.len != b.len) return false;
-    return strncmp(a.ptr, b.ptr, a.len) == 0;
+    return memcmp(a.ptr, b.ptr, a.len) == 0;
 }
 

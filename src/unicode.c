@@ -81,9 +81,9 @@ bool cp_is_xid_continue(uint32 cp) {
 }
 
 bool cp_is_cat_p(uint32 cp) {
-    return is_cat(cp, "P*");
+    return is_cat(cp, S("P*"));
 }
 
 bool cp_is_cat_s(uint32 cp) {
-    return is_cat(cp, "S*");
+    return is_cat(cp, S("S*"));
 }
