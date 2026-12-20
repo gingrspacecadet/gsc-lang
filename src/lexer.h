@@ -12,6 +12,8 @@ typedef struct {
 typedef struct Lexer {
     Source *source;
     size_t offset;
+
+    size_t line;
 } Lexer;
 
 #define X_TOKENS    \

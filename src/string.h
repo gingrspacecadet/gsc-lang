@@ -2,6 +2,7 @@
 #define STRING_H
 
 #include "common.h"
+#include "arena.h"
 
 typedef struct String {
     uint8  *ptr;
@@ -21,5 +22,6 @@ bool char_is_num(uint8 c);
 bool char_is_whitespace(uint8 c);
 
 bool str_eq(String a, String b);
+char *str_to_cstr(Arena *arena, String str);
 
 #endif // STRING_H

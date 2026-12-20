@@ -81,7 +81,8 @@ private UTF8DecodeError next_codepoint(Lexer *lexer, uint32 *out) {
 }
 
 
-private bool is_whitespace(uint32 cp) {
+private bool is_whitespace(Lexer *lexer, uint32 cp) {
+    if (cp == '\n') lexer->line++;
     return (cp >= 0x9 && cp <= 0xD) || cp == 0x85 || cp_is_cat_zl(cp) || cp_is_cat_zp(cp) || cp_is_cat_zs(cp);
 }
 
@@ -169,7 +170,7 @@ Token lexer_next_token(Lexer *lexer) {
 
     for (;;) {
         // Handle whitespace
-        while (is_whitespace(cp)) {
+        while (is_whitespace(lexer, cp)) {
             NEXT_CODEPOINT;
         }
         start = lexer->offset - 1;

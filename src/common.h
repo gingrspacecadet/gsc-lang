@@ -5,6 +5,8 @@
 #define global  static
 #define local   static
 
+#define _DEFAULT_SOURCE
+
 #include <stdint.h>
 #include <stdio.h>
 #include <string.h>
@@ -23,5 +25,9 @@ typedef int8_t   int8;
 
 typedef float    float32;
 typedef double   float64;
+
+#define has_flag(x, flag) ((x) &   (flag))
+#define add_flag(x, flag) ((x) |=  (flag))
+#define rem_flag(x, flag) ((x) &= ~(flag))
 
 #endif // COMMON_H

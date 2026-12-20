@@ -7,7 +7,7 @@
 #include "parser.c"
 
 ////////////////////////////////////////////////////
-// Tests
+// Debug Prints
 
 void print_token(Token token) {
     printf(
@@ -26,334 +26,216 @@ void print_every_token(Lexer *lexer) {
     }
 }
 
+#define RED     "\x1b[31m"
+#define GREEN   "\x1b[32m"
+#define BLUE    "\x1b[34m"
+#define CYAN    "\x1b[36m"
+#define MAGENTA "\x1b[35m"
+#define RE      "\x1b[0m"
+
+#define left(n) printf("%*s", (n), "")
+
+#define print_name(node) \
+    printf(GREEN"AstNode"RE"(Type: "BLUE STR_FMT RE"\n", STR_ARG(ast_type_names[node->type]));
+
+#define print_item(text, node, depth)  \
+    left(depth + 1); printf(RED text RE);  \
+    print_ast_n(node, depth + 1)
+
+#define print_close(depth) \
+    left(depth); printf(")\n")
+
 void print_ast_n(AstNode *node, uint32 depth) {
-    if(!node) return;
-    if(node->type != AST_LIST) {
-        printf("%.*s", depth * 2, "                        ");
-    }
+    if (!node) {
+        printf(MAGENTA"None"RE"\n");
+        return;
+    };
     switch(node->type) {
         case AST_LIST: {
+            print_name(node);
             AstNode* item = NULL;
-            sll_for_each(node->next, item) { print_ast_n(item, depth); } 
+            sll_for_each(node->next, item) {
+                print_item("Item: ", item, depth);
+            }
+            print_close(depth);
         } break;
         case AST_IF: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.if_expr.cond_expr, depth + 1);
-            print_ast_n(node->u.if_expr.then_expr, depth + 1);
-            print_ast_n(node->u.if_expr.else_expr, depth + 1);
+            print_name(node);
+            print_item("Cond: ", node->u.if_expr.cond_expr, depth);
+            print_item("Then: ", node->u.if_expr.then_expr, depth);
+            print_item("Else: ", node->u.if_expr.else_expr, depth);
+            print_close(depth);
         } break;
         case AST_WHILE: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.while_expr.cond_expr, depth + 1);
-            print_ast_n(node->u.while_expr.loop_expr, depth + 1);
+            print_name(node);
+            print_item("Cond: ", node->u.while_expr.cond_expr, depth);
+            print_item("Loop: ", node->u.while_expr.loop_expr, depth);
+            print_close(depth);
         } break;
         case AST_FUNC: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.func_expr.type_list, depth + 1);
-            print_ast_n(node->u.func_expr.name_list, depth + 1);
-            print_ast_n(node->u.func_expr.return_expr, depth + 1);
-            print_ast_n(node->u.func_expr.body_expr, depth + 1);
+            print_name(node);
+            print_item("Return Type: "    , node->u.func_expr.return_expr, depth);
+            print_item("Parameter Decls: ", node->u.func_expr.decl_list, depth);
+            print_item("Body: "           , node->u.func_expr.body_expr, depth);
+            print_close(depth);
+        } break;
+        case AST_FUNC_TYPE: {
+            print_name(node);
+            print_item("Return Type: ", node->u.func_type.return_expr, depth);
+            print_item("Types: "      , node->u.func_type.type_list, depth);
+            print_close(depth);
         } break;
         case AST_DECL: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.decl_expr.type_expr, depth + 1);
-            print_ast_n(node->u.decl_expr.name_expr, depth + 1);
-            print_ast_n(node->u.decl_expr.body_expr, depth + 1);
+            print_name(node);
+            print_item("Type: ", node->u.decl_expr.type_expr, depth);
+            print_item("Name: ", node->u.decl_expr.name_expr, depth);
+            print_item("Body: ", node->u.decl_expr.body_expr, depth);
+            print_close(depth);
+        } break;
+        case AST_CALL: {
+            print_name(node);
+            print_item("Callee: "    , node->u.call_expr.name_expr, depth);
+            print_item("Arg Name: "  , node->u.call_expr.name_list, depth);
+            print_item("Arg Values: ", node->u.call_expr.args_list, depth);
+            print_close(depth);
         } break;
         case AST_BLOCK: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.block_expr.body_list, depth + 1);
-        } break;
-        case AST_MATCH: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.match_expr.cond_expr, depth + 1);
-            print_ast_n(node->u.match_expr.case_list, depth + 1);
-        } break;
-        case AST_CASE: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.case_expr.type_expr, depth + 1);
-            print_ast_n(node->u.case_expr.name_expr, depth + 1);
-            print_ast_n(node->u.case_expr.body_expr, depth + 1);
+            print_name(node);
+            print_item("Body List: ", node->u.block_expr.body_list, depth);
+            print_close(depth);
         } break;
         case AST_MODULE: {
-            printf("AstNode("STR_FMT")\n", STR_ARG(node->name)); 
-            print_ast_n(node->u.module_expr.decl_list, depth + 1);
+            print_name(node);
+            print_item("Decl List: ", node->u.module_expr.decl_list, depth);
+            print_close(depth);
         } break;
         case AST_IDENT: {
-            printf("AstNode(Name: "STR_FMT")\n", STR_ARG(node->name)); 
+            printf(GREEN"AstNode"RE"(Type: "BLUE STR_FMT RE" ", STR_ARG(ast_type_names[node->type]));
+            printf("Name: "CYAN STR_FMT RE")\n", STR_ARG(node->name));
         } break;
-        case AST_LIT: {
-            printf("AstNode(Name: "STR_FMT")\n", STR_ARG(node->name)); 
+        case AST_NUMBER: {
+            printf(GREEN"AstNode"RE"(Type: "BLUE STR_FMT RE" ", STR_ARG(ast_type_names[node->type])); 
+            printf("Value: "CYAN STR_FMT RE")\n", STR_ARG(node->name));
         } break;
-        default: break;
+        default: {
+            printf(GREEN"AstNode"RE"(Type: "BLUE STR_FMT RE" ", STR_ARG(ast_type_names[node->type])); 
+            printf(MAGENTA"not implemented in print_ast yet)"RE"\n");
+        }break;
     }
 }
+
+#undef left
 
 void print_ast(AstNode *node) {
     print_ast_n(node, 0);
     printf("\n");
 }
 
-void test_next_token_ex(
-        Lexer *lexer,
-        TokenType type,
-        String name,
-        int32 line,
-        const char *func
-) {
-    Token token = lexer_next_token(lexer);
+///////////////////////////////////
+// Linux Files
 
-    if(token.type != type) {
-        printf("FAILED %-10s:%d: Got: "STR_FMT", Expected: "STR_FMT"\n",
-                func, line,
-                STR_ARG(token_type_names[token.type]),
-                STR_ARG(token_type_names[type])
-        );
-        return;
-    }
+#include <fcntl.h>
+#include <unistd.h>
+#include <errno.h>
+#include <sys/stat.h>
 
-    switch(token.type) {
-        case TK_IDENT:
-        case TK_NUMBER: {
-            if(!str_eq(token.value, name)) {
-                printf("FAILED %-10s:%d: str_eq("STR_FMT""STR_FMT")\n",
-                        func, line,
-                        STR_ARG(token.value),
-                        STR_ARG(name)
-                );
-            }
-        } break;
-        default: break;
-    }
+// just for the feeling
+typedef uint64 File;
+
+typedef struct File_Stats {
+  uint64 size;
+} File_Stats;
+
+bool file_is_zero(File *file) {
+  return *file == 0;
 }
 
-#define test_next_token(lexer, type, name) \
-    test_next_token_ex((lexer), (type), (name), __LINE__, __func__)
+File file_open(String path, int flags) {
+  Arena *a = arena_create();
 
-void test_decl(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
+  File file = {0};
+  char *cpath = str_to_cstr(a, path);
+  int fd = open(cpath, flags, 0755);
+  if(fd != -1) file = fd;
 
-    Source source = { .data = S("Type name = 69") };
-    lexer_init(&lexer, &source);
-    test_next_token(&lexer, TK_IDENT    , S("Type"));
-    test_next_token(&lexer, TK_IDENT    , S("name"));
-    test_next_token(&lexer, TK_EQ       , S(""));
-    test_next_token(&lexer, TK_NUMBER   , S("69"));
-    test_next_token(&lexer, TK_EOF      , S(""));
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
-    }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
+  arena_destroy(a);
+  return file;
 }
 
-void test_func(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
-
-    Source source = { .data = S("func Int(Int a) body") };
-    lexer_init(&lexer, &source);
-    test_next_token(&lexer, TK_IDENT    , S("func"));
-    test_next_token(&lexer, TK_IDENT    , S("Int"));
-    test_next_token(&lexer, TK_LPAREN   , S(""));
-    test_next_token(&lexer, TK_IDENT    , S("Int"));
-    test_next_token(&lexer, TK_IDENT    , S("a"));
-    test_next_token(&lexer, TK_RPAREN   , S(""));
-    test_next_token(&lexer, TK_IDENT    , S("body"));
-    test_next_token(&lexer, TK_EOF      , S(""));
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
-    }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
+void file_close(File file) {
+  if(file_is_zero(&file)) return;
+  int fd = file;
+  close(fd);
 }
 
-void test_while(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
-
-    Source source = { .data = S("while cond body") };
-    lexer_init(&lexer, &source);
-    test_next_token(&lexer, TK_IDENT    , S("while"));
-    test_next_token(&lexer, TK_IDENT    , S("cond"));
-    test_next_token(&lexer, TK_IDENT    , S("body"));
-    test_next_token(&lexer, TK_EOF      , S(""));
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
+uint64 file_read(File file, size_t count, void *data) {
+  if(file_is_zero(&file)) return 0;
+  int fd = file;
+  uint64 bytes_left_to_read = count;
+  uint64 bytes_read = 0;
+  while(bytes_left_to_read > 0) {
+    ssize_t read_result = pread(fd, (uint8 *)data + bytes_read, bytes_left_to_read, bytes_read);
+    if(read_result >= 0) {
+      bytes_read += read_result;
+      bytes_left_to_read -= read_result;
+    } else if(errno != EINTR) {
+      break;
     }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
+  }
+  return bytes_read;
 }
 
-void test_if(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
-
-    Source source = { .data = S("if cond body else body") };
-    lexer_init(&lexer, &source);
-    test_next_token(&lexer, TK_IDENT    , S("if"));
-    test_next_token(&lexer, TK_IDENT    , S("cond"));
-    test_next_token(&lexer, TK_IDENT    , S("body"));
-    test_next_token(&lexer, TK_IDENT    , S("else"));
-    test_next_token(&lexer, TK_IDENT    , S("body"));
-    test_next_token(&lexer, TK_EOF      , S(""));
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
-    }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
+File_Stats file_stat(File file) {
+  if(file_is_zero(&file)) return (File_Stats){0};
+  File_Stats stats = {0};
+  int fd = file;
+  struct stat sb = {0};
+  int fstat_result = fstat(fd, &sb);
+  if(fstat_result != -1) {
+    stats.size = sb.st_size;
+  }
+  return stats;
 }
 
-void test_block(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
-
-    Source source = { .data = S("{ expr1; expr2; }") };
-    lexer_init(&lexer, &source);
-    test_next_token(&lexer, TK_LBRACE   , S(""));
-    test_next_token(&lexer, TK_IDENT    , S("expr1"));
-    test_next_token(&lexer, TK_SEMICOLON, S(""));
-    test_next_token(&lexer, TK_IDENT    , S("expr2"));
-    test_next_token(&lexer, TK_SEMICOLON, S(""));
-    test_next_token(&lexer, TK_RBRACE   , S(""));
-    test_next_token(&lexer, TK_EOF      , S(""));
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
-    }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
+String file_read_to_string(Arena *a, String path) {
+  File file = file_open(path, O_RDONLY);
+  File_Stats file_stats = file_stat(file);
+  uint64 file_size = file_stats.size;
+  String result = {0};
+  result.ptr = arena_calloc(a, file_size);
+  result.len = file_size;
+  uint64 file_read_size = file_read(file, file_size, result.ptr);
+  if(file_read_size == 0) {
+    result.len = 0;
+    result.ptr = 0;
+  } else if(file_read_size < file_size) {
+    result.len = file_read_size;
+  }
+  file_close(file);
+  return result;
 }
 
-void test_module(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
-
-    Source source = { .data = S(""
-        "Int add = func Int(Int a Int b) {  "
-        "    Bool error = 0;                "
-        "    if a {                         "
-        "        Int a = a;                 "
-        "    } else if b {                  "
-        "        Int b = b;                 "
-        "    } else {                       "
-        "        Bool error = 1;            "
-        "    }                              "
-        "}                                  "
-        "                                   "
-        "Iter iter = func Bool(Cond cond) { "
-        "    while cond {                   "
-        "        {weird type} val = 3;      "
-        "    }                              "
-        "}                                  "
-    )};
-    lexer_init(&lexer, &source);
-    // pls no T-T
-    test_next_token(&lexer, TK_IDENT    , S("Int"));
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
-    }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
-}
-
-void test_any(Arena *arena, bool print) {
-    Lexer  lexer  = {0};
-    Parser parser = {0};
-    (void)parser;
-
-    Source source = { .data = S(""
-        "{ Int; None; } a = 50;     "
-        "match a {                  "
-        "    Int i = {              "
-        "        Int b = i;         "
-        "    }                      "
-        "    None = {               "
-        "        Error error = 1;   "
-        "    }                      "
-        "}                          "
-    )};
-
-    if(print) {
-        lexer_init(&lexer, &source);
-        print_every_token(&lexer);
-    }
-
-    lexer_init(&lexer, &source);
-    parser_init(&parser, arena, &lexer);
-    AstNode *ast = parser_run(&parser);
-
-    if(print) {
-        print_ast(ast);
-    }
-}
+///////////////////////////////////
+// Test 
 
 int32 main() {
-    bool print = true;
     Arena *arena = arena_create();
 
-    test_any(arena, print);
+    Lexer  lexer  = {0};
+    Parser parser = {0};
 
-    test_decl(arena, !print);
-    test_func(arena, !print);
-    test_while(arena, !print);
-    test_if(arena, !print);
-    test_block(arena, !print);
-    test_module(arena, !print);
+    String path = S("./test/test.gsc");
+    String data = file_read_to_string(arena, path);
+    Source source = { .path = path, .data = data };
+
+    lexer_init(&lexer, &source);
+    print_every_token(&lexer);
+
+    lexer_init(&lexer, &source);
+    parser_init(&parser, arena, &lexer);
+    AstNode *ast = parser_run(&parser);
+
+    print_ast(ast);
 
     arena_destroy(arena);
 
