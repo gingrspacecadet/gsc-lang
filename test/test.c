@@ -1,10 +1,14 @@
+#define TOKEN_TYPE_NAMES
+#define AST_TYPE_NAMES
 #include "common.h"
+#include "list.h"
 #include "string.h"
 #include "lexer.h"
+#include "print/ast.h"
 
-#include "string.c"
-#include "lexer.c"
-#include "parser.c"
+// #include "string.c"
+// #include "lexer.c"
+// #include "parser.c"
 
 ////////////////////////////////////////////////////
 // Debug Prints
@@ -120,7 +124,7 @@ void print_ast_n(AstNode *node, uint32 depth) {
         default: {
             printf(GREEN"AstNode"RE"(Type: "BLUE STR_FMT RE" ", STR_ARG(ast_type_names[node->type])); 
             printf(MAGENTA"not implemented in print_ast yet)"RE"\n");
-        }break;
+        } break;
     }
 }
 
@@ -229,13 +233,14 @@ int32 main() {
     Source source = { .path = path, .data = data };
 
     lexer_init(&lexer, &source);
-    print_every_token(&lexer);
+    // print_every_token(&lexer);
 
     lexer_init(&lexer, &source);
     parser_init(&parser, arena, &lexer);
     AstNode *ast = parser_run(&parser);
 
-    print_ast(ast);
+    // print_ast(ast);
+    print_node(ast, stdout);
 
     arena_destroy(arena);
 

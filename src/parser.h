@@ -35,9 +35,16 @@ typedef enum AstType {
 #undef X
 
 #define X(NAME) S(#NAME),
-String ast_type_names[] = {
+#ifndef AST_TYPE_NAMES
+extern
+#endif
+String ast_type_names[]
+#ifdef AST_TYPE_NAMES
+= {
     X_AST
-};
+}
+#endif
+;
 #undef X
 
 typedef struct AstNode AstNode;

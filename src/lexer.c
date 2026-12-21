@@ -87,9 +87,9 @@ private bool is_whitespace(Lexer *lexer, uint32 cp) {
 }
 
 #define TOKEN_EOF (Token){.type = TK_EOF, .source = lexer->source}
-#define NEXT_CODEPOINT                          \
+#define NEXT_CODEPOINT(CP)                      \
     do {                                        \
-        switch (next_codepoint(lexer, &cp)) {   \
+        switch (next_codepoint(lexer, &CP)) {   \
             case UDE_EOF: return TOKEN_EOF;     \
             case UDE_OK: break;                 \
             default: assert(!"Invalid UTF8\n"); \
@@ -103,10 +103,10 @@ private Token handle_ident(Lexer *lexer) {
     size_t chkpt = lexer->offset;
 
     uint32 cp;
-    NEXT_CODEPOINT;
+    NEXT_CODEPOINT(cp);
     while (cp_is_xid_continue(cp)) {
         chkpt = lexer->offset;
-        NEXT_CODEPOINT;
+        NEXT_CODEPOINT(cp);
     }
 
     lexer->offset = chkpt;
@@ -125,9 +125,9 @@ private Token handle_digit(Lexer *lexer) {
     size_t start = lexer->offset;
 
     uint32 cp;
-    NEXT_CODEPOINT;
+    NEXT_CODEPOINT(cp);
     while (cp < 0x80 && isdigit(cp)) {
-        NEXT_CODEPOINT;
+        NEXT_CODEPOINT(cp);
     }
     lexer->offset--;
 
@@ -166,12 +166,12 @@ Token lexer_next_token(Lexer *lexer) {
     size_t start = lexer->offset;
 
     uint32 cp;
-    NEXT_CODEPOINT;
+    NEXT_CODEPOINT(cp);
 
     for (;;) {
         // Handle whitespace
         while (is_whitespace(lexer, cp)) {
-            NEXT_CODEPOINT;
+            NEXT_CODEPOINT(cp);
         }
         start = lexer->offset - 1;
 
@@ -180,9 +180,8 @@ Token lexer_next_token(Lexer *lexer) {
             uint32 cp2;
             next_codepoint(lexer, &cp2);
             if (cp2 == '/') {
-                while (cp != '\n') {
-                    uint32 cp;
-                    NEXT_CODEPOINT;
+                while (cp2 != '\n') {
+                    NEXT_CODEPOINT(cp2);
                 }
                 continue;
             } else {
@@ -215,7 +214,8 @@ Token lexer_next_token(Lexer *lexer) {
                     return handle_op(lexer);
                 }
 
-                assert(!"Unknown character");
+                fprintf(stderr, "Unknown character %.1ls\n", &cp);
+                assert(NULL);
             }
         }
     }

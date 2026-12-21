@@ -39,9 +39,16 @@ typedef enum {
 #undef X
 
 #define X(NAME) S(#NAME),
-String token_type_names[TK_MAX + 1] = {
+#ifndef TOKEN_TYPE_NAMES
+extern
+#endif
+String token_type_names[TK_MAX + 1]
+#ifdef TOKEN_TYPE_NAMES
+= {
     X_TOKENS
-};
+}
+#endif
+;
 #undef X
 
 typedef struct Token {
