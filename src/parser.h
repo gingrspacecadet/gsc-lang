@@ -9,7 +9,25 @@ typedef struct Parser {
     Lexer *lexer;
     Arena *arena;
     Token next[3];
+    bool  try;
 } Parser;
+
+typedef enum PostfixRule {
+    PRULE_NONE,
+    PRULE_NO_CALL       = 0x01,
+    PRULE_NO_DECL       = 0x02,
+    PRULE_NO_DECL_IDENT = 0x04,
+} PostfixRule;
+
+typedef enum InfixPrec {
+    PREC_NONE,
+} InfixPrec;
+
+typedef struct Checkpoint {
+    size_t offset;
+    size_t line;
+    Token  next[3];
+} Checkpoint;
 
 #define X_AST           \
     X(AST_NONE)         \
@@ -17,7 +35,6 @@ typedef struct Parser {
     X(AST_IF)           \
     X(AST_WHILE)        \
     X(AST_FUNC)         \
-    X(AST_FUNC_TYPE)    \
     X(AST_CALL)         \
     X(AST_MATCH)        \
     X(AST_CASE)         \
@@ -47,6 +64,15 @@ String ast_type_names[]
 ;
 #undef X
 
+
+// TODO: parsing
+/*
+func builtin.expr (builtin.expr e) {
+    `while true {
+        %e
+    }`
+}
+*/
 typedef struct AstNode AstNode;
 typedef struct AstNode {
     AstType  type;
@@ -78,27 +104,21 @@ typedef struct AstNode {
             AstNode *body_expr;
         } case_expr;
         /* "func" expr "(" (decl)? ("," decl)?* ")" expr */
-        /* done, must change */
+        /* done */
         struct AstFunc {
             AstNode *decl_list;
             AstNode *body_expr;
             AstNode *return_expr;
         } func_expr;
-        /* "func" expr "(" (expr)? ("," expr)?* ")" */
-        /* done */
-        struct AstFuncType {
-            AstNode *type_list;
-            AstNode *return_expr;
-        } func_type;
         /* ident "(" (("." ident "=")? expr)? ("," ("." ident "=")? expr)?* ")" */
-        /* wip */
+        /* done */
         struct AstCall {
             AstNode *name_expr;
             AstNode *name_list;
             AstNode *args_list;
         } call_expr;
         /* expr ident ("=" expr)? */
-        /* wip */
+        /* done */
         struct AstDecl {
             AstNode *type_expr;
             AstNode *name_expr;
@@ -116,23 +136,6 @@ typedef struct AstNode {
         } module_expr;
     } u;
 } AstNode;
-
-typedef enum PostfixRule {
-    PRULE_NONE,
-    PRULE_NO_CALL = 0x01,
-    PRULE_NO_DECL = 0x02,
-} PostfixRule;
-
-typedef enum InfixPrec {
-    PREC_NONE,
-} InfixPrec;
-
-typedef struct Checkpoint {
-    size_t offset;
-    size_t line;
-    Token  next[3];
-} Checkpoint;
-
 
 void parser_init(Parser *parser, Arena *arena, Lexer *lexer);
 AstNode *parser_run(Parser *parser);
