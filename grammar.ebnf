@@ -1,0 +1,14 @@
+expr = var decl | stmt | func | block ;
+
+terminated = block stmt | expr ";" ;
+
+var decl = expr ident [ "=" expr ] ;
+
+stmt = if stmt ;
+
+if stmt = "if" expr ( terminated ) [ "else" terminated ];
+
+block = "{" { expr ";" } [ expr ] "}" ;
+
+func = "func" expr "(" [ parameter { "," parameter } ] ")" [ expr ] ;
+

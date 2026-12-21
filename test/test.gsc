@@ -1,1 +1,5 @@
-func int (int i = 4);
+{
+    int x = 10;
+    int y = 20;
+    x
+}

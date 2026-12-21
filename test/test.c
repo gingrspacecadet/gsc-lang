@@ -233,8 +233,8 @@ int32 main() {
     parser_init(&parser, arena, &lexer);
     AstNode *ast = parser_run(&parser);
 
-    // print_ast(ast);
-    print_node(ast, stdout);
+    print_ast(ast);
+    // print_node(ast, stdout);
 
     arena_destroy(arena);
 
