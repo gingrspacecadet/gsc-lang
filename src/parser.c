@@ -24,6 +24,20 @@ private AstNode *alloc_ast_node(Parser *parser) {
     return node;
 }
 
+//private AstNode *unwrap_node(AstNode *ast, AstType type) {
+//    switch (type) {
+//        case AST_IF     : return ast->u.if_expr;
+//        case AST_WHILE  : return ast->u.while_expr;
+//        case AST_FUNC   : return ast->u.func_expr;
+//        case AST_CALL   : return ast->u.call_expr;
+//        case AST_DECL   : return ast->u.decl_expr;
+//        case AST_BLOCK  : return ast->u.block_expr;
+//        case AST_MODULE : return ast->u.module_expr;
+//        default         : return ast;
+//    }
+//}
+
+
 /////////////////////////////////////
 // Make nodes
 
@@ -67,14 +81,6 @@ private AstNode *make_func(Parser  *parser, AstNode *re, AstNode *dl, AstNode *b
     return expr;
 }
 
-private AstNode *make_func_type(Parser *parser, AstNode *re, AstNode *tl) {
-    AstNode *expr = alloc_ast_node(parser);
-    expr->type = AST_FUNC_TYPE;
-    expr->u.func_type.type_list   = tl;
-    expr->u.func_type.return_expr = re;
-    return expr;
-}
-
 private AstNode *make_block(Parser *parser, AstNode *bl) {
     AstNode *expr = alloc_ast_node(parser);
     expr->type = AST_BLOCK;
@@ -82,12 +88,15 @@ private AstNode *make_block(Parser *parser, AstNode *bl) {
     return expr;
 }
 
-private AstNode *make_call(Parser *parser, AstNode *ne, AstNode *nl, AstNode *al) {
+private AstNode *make_call(
+        Parser  *parser   , AstNode *name_expr,
+        AstNode *name_list, AstNode *args_list
+) {
     AstNode *expr = alloc_ast_node(parser);
     expr->type = AST_CALL;
-    expr->u.call_expr.name_expr = ne;
-    expr->u.call_expr.name_list = nl;
-    expr->u.call_expr.args_list = al;
+    expr->u.call_expr.name_expr = name_expr;
+    expr->u.call_expr.name_list = name_list;
+    expr->u.call_expr.args_list = args_list;
     return expr;
 }
 
@@ -110,7 +119,7 @@ private AstNode *make_list(Parser *parser) {
 // Dumb errors
 
 private void print_source_error(Parser *parser, Token token) {
-    size_t token_len = parser->next[0].value.len - parser->next[1].value.len - 2;
+    size_t token_len = parser->next[0].value.len + parser->next[1].value.len + 2;
     size_t offset =  parser->lexer->offset - token_len;
     Source source = *parser->lexer->source;
     String text = { source.data.ptr + offset, source.data.len - offset };
@@ -155,6 +164,7 @@ save_checkpoint(Parser *parser) {
         .next[1] = parser->next[1],
         .next[2] = parser->next[2],
     };
+    parser->try = true;
 }
 
 private void __attribute__((unused))
@@ -164,6 +174,7 @@ load_checkpoint(Parser *parser, Checkpoint checkpoint) {
     parser->next[0]       = checkpoint.next[0];
     parser->next[1]       = checkpoint.next[1];
     parser->next[2]       = checkpoint.next[2];
+    parser->try = false;
 }
 
 /////////////////////////////////////
@@ -193,13 +204,22 @@ private AstNode *parse_prefix(Parser *parser) {
                 AstNode *cond_expr = parse_expr_simple(parser);
                 AstNode *then_expr = parse_expr_prule(parser, PRULE_NO_DECL);
 
-                token = view_token(parser, 1);
-                name  = token.value;
+                bool skip_semicolon = then_expr->type == AST_BLOCK ? false : true;
+
+                token = skip_semicolon ? view_token(parser, 2) : view_token(parser, 1);
+                name = token.value;
+
                 AstNode *else_expr = NULL;
-                if(str_eq(name, S("else"))) {
+                if (str_eq(name, S("else"))) {
+                    if (skip_semicolon) {
+                        token = next_token(parser);
+                        assert_token(token, TK_SEMICOLON);
+                    }
+
                     token = next_token(parser);
                     else_expr = parse_expr_simple(parser);
                 }
+
                 return make_if(parser, cond_expr, then_expr, else_expr);
             } else if (str_eq(name, S("while"))) {
                 token = next_token(parser);
@@ -216,17 +236,19 @@ private AstNode *parse_prefix(Parser *parser) {
                 token = next_token(parser);
                 assert_token(token, TK_LPAREN);
 
-                bool is_func_type = true;
+                uint32 decl_count = 0;
+                uint32 type_count = 0;
 
                 token = view_token(parser, 1);
 
                 while (token.type != TK_RPAREN) {
                     AstNode *type_expr = parse_expr_prule(parser, PRULE_NO_DECL);
+                    type_count++;
 
                     token = view_token(parser, 1);
                     if (token.type == TK_IDENT) {
-                        is_func_type = false;
                         AstNode *decl_expr = parse_decl(parser, type_expr);
+                        decl_count++;
                         sll_queue_push(args_head->next, args_tail, decl_expr);
                     } else {
                         sll_queue_push(args_head->next, args_tail, type_expr);
@@ -240,11 +262,20 @@ private AstNode *parse_prefix(Parser *parser) {
                 token = next_token(parser);
                 assert_token(token, TK_RPAREN);
 
-                if (is_func_type) {
-                    return make_func_type(parser, return_expr, args_head);
+                AstNode *body_expr = NULL;
+
+                token = view_token(parser, 1);
+                if (token.type == TK_RBRACE || token.type == TK_SEMICOLON) {
+                    return make_func(parser, return_expr, args_head, body_expr);
+
                 }
 
-                AstNode *body_expr = parse_expr_prule(parser, PRULE_NO_DECL);
+                if (type_count != decl_count) {
+                  print_source_error(parser, token);
+                  assert(!"Dont confuse func_prototype with func");
+                }
+
+                body_expr = parse_expr_prule(parser, PRULE_NO_DECL);
                 return make_func(parser, return_expr, args_head, body_expr);
             } else {
                 token = next_token(parser);
@@ -262,10 +293,19 @@ private AstNode *parse_prefix(Parser *parser) {
                 AstNode *body_expr = parse_expr_simple(parser);
                 sll_queue_push(body_head->next, body_tail, body_expr);
 
-                token = view_token(parser, 1);
-                if (token.type == TK_SEMICOLON) {
-                    token = next_token(parser);
+
+                token = view_token(parser, 0);
+
+                if (token.type == TK_RBRACE) {
+                    token = view_token(parser, 1);
+                    continue;
                 }
+
+                token = view_token(parser, 1);
+
+                if (token.type != TK_SEMICOLON) break;
+                else token = next_token(parser);
+
                 token = view_token(parser, 1);
             }
 
@@ -301,14 +341,23 @@ private AstNode *parse_decl(Parser *parser, AstNode *left) {
     AstNode *type_expr = left;
 
     Token token = view_token(parser, 1);
-
-    // reject `expr decl` for the case `expr ident ident`
-    if (type_expr->type != AST_IDENT) {
-        Token ident = view_token(parser, 2);
-        if (ident.type == TK_IDENT) {
+    if (type_expr->type == AST_IDENT) {
+        String name = type_expr->name;
+        if (str_eq(name, S("if"))       &&
+            str_eq(name, S("while"))    &&
+            str_eq(name, S("func"))     &&
+            str_eq(name, S("else"))) {
             return left;
         }
     }
+
+    // reject `expr decl` for the case `expr ident expr`
+    Token curr = view_token(parser, 1);
+    Token next = view_token(parser, 2);
+    if (curr.type == TK_IDENT && next.type == TK_IDENT) {
+        return left;
+    }
+
 
     token = next_token(parser);
     AstNode *name_expr = make_ident(parser, token.value);
@@ -359,7 +408,7 @@ private AstNode *parse_postfix(Parser *parser, AstNode *left, PostfixRule rule) 
                     assert_token(token, TK_EQ);
                 }
 
-                AstNode *args_expr = parse_expr_prule(parser, PRULE_NO_DECL);
+                AstNode *args_expr = parse_expr_simple(parser);
                 sll_queue_push(args_head->next, args_tail, args_expr);
 
                 token = view_token(parser, 1);
@@ -424,12 +473,20 @@ AstNode *parser_run(Parser *parser) {
         AstNode *decl_expr = parse_expr_simple(parser);
         if(!decl_expr) break;
         sll_queue_push(decl_head->next, decl_tail, decl_expr);
+
+        token = view_token(parser, 0);
+
+        if (token.type == TK_RBRACE) {
+            token = view_token(parser, 1);
+            continue;
+        }
+
         token = view_token(parser, 1);
 
-        if(token.type == TK_SEMICOLON) {
-            token = next_token(parser);
-            token = view_token(parser, 1);
-        }
+        if (token.type != TK_SEMICOLON) break;
+        else token = next_token(parser);
+
+        token = view_token(parser, 1);
     }
 
     module->type = AST_MODULE;

@@ -29,8 +29,8 @@ void print_every_token(Lexer *lexer) {
 #define RED     "\x1b[31m"
 #define GREEN   "\x1b[32m"
 #define BLUE    "\x1b[34m"
-#define CYAN    "\x1b[36m"
 #define MAGENTA "\x1b[35m"
+#define CYAN    "\x1b[36m"
 #define RE      "\x1b[0m"
 
 #define left(n) printf("%*s", (n), "")
@@ -77,12 +77,6 @@ void print_ast_n(AstNode *node, uint32 depth) {
             print_item("Return Type: "    , node->u.func_expr.return_expr, depth);
             print_item("Parameter Decls: ", node->u.func_expr.decl_list, depth);
             print_item("Body: "           , node->u.func_expr.body_expr, depth);
-            print_close(depth);
-        } break;
-        case AST_FUNC_TYPE: {
-            print_name(node);
-            print_item("Return Type: ", node->u.func_type.return_expr, depth);
-            print_item("Types: "      , node->u.func_type.type_list, depth);
             print_close(depth);
         } break;
         case AST_DECL: {
