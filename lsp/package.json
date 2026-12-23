@@ -1,0 +1,44 @@
+{
+  "name": "gsc-lsp",
+  "publisher": "gingrspacecadet",
+  "displayName": "gsc-lsp",
+  "icon": "icon.png",
+  "description": "gsc lsp",
+  "version": "0.0.1",
+  "repository": {
+    "url": "https://github.com/gingrspacecadet/gsc"
+  },
+  "engines": {
+    "vscode": "^1.110.0"
+  },
+  "categories": [
+    "Programming Languages"
+  ],
+  "main": "./client/out/extension.js",
+  "contributes": {
+    "languages": [
+      {
+        "id": "gsc",
+        "aliases": [
+          "gsc",
+          "gsc"
+        ],
+        "extensions": [
+          ".gsc"
+        ],
+        "icon": {
+          "light": "./icon.png",
+          "dark": "./icon.png"
+        },
+        "configuration": "./language-configuration.json"
+      }
+    ],
+    "grammars": [
+      {
+        "language": "gsc",
+        "scopeName": "source.gsc",
+        "path": "./syntaxes/gsc.tmLanguage.json"
+      }
+    ]
+  }
+}

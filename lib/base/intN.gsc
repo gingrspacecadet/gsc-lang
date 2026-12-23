@@ -1,14 +1,14 @@
-let gen_int = func builtin.expr (bool signed, int N) {
+let gen_int = func builtin.expr (Bool signed, Int N) {
     let name;
     if signed {
-        name = f"int{N}";
+        name = f"Int{N}";
         `{
-            @public @alias type %name = int: >= -(2 ** (%N - 1)) && < (2 ** (%N - 1));
+            @public @alias type %name = Int: >= -(2 ** (%N - 1)) && < (2 ** (%N - 1));
         }
     } else {
-        name = f"uint{N}";
+        name = f"UInt{N}";
         `{
-            @public @alias type %name = int: >= 0 && < (2 ** %N);
+            @public @alias type %name = Int: >= 0 && < (2 ** %N);
         }
     }
 }

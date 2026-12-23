@@ -1,0 +1,212 @@
+{
+    "$schema": "https://raw.githubusercontent.com/martinring/tmlanguage/master/tmlanguage.json",
+    "name": "gsc",
+    "patterns": [
+        {
+            "include": "#imports"
+        },
+        {
+            "include": "#keywords"
+        },
+        {
+            "include": "#strings"
+        },
+        {
+            "include": "#generics"
+        },
+        {
+            "include": "#functions"
+        },
+        {
+            "include": "#punctuation"
+        },
+        {
+            "include": "#namespaces"
+        },
+        {
+            "include": "#numbers"
+        },
+        {
+            "include": "#comments"
+        },
+        {
+            "include": "#attributes"
+        },
+        {
+            "include": "#types"
+        }
+    ],
+    "repository": {
+        "imports": {
+            "comment": "Scopes the import line, allowing internal tokens like :: and = to be colored individually",
+            "begin": "^\\s*(include|module)\\b",
+            "beginCaptures": {
+                "1": {
+                    "name": "keyword.control.gsc"
+                }
+            },
+            "end": "(?=;|//|$)",
+            "patterns": [
+                {
+                    "name": "punctuation.separator.double-colon.gsc",
+                    "match": "::"
+                },
+                {
+                    "name": "punctuation.separator.equal.gsc",
+                    "match": "="
+                },
+                {
+                    "name": "entity.name.namespace.gsc",
+                    "match": "\\b[A-Za-z_]\\w*\\b"
+                }
+            ]
+        },
+        "keywords": {
+            "patterns": [
+                {
+                    "name": "keyword.control.gsc",
+                    "match": "\\b(if|else|while|for|return|enum|union|struct|func|type|operator|let)\\b"
+                },
+                {
+                    "name": "support.type.primitive.gsc",
+                    "match": "\\b(U?Int(8|16|32|64)?|Char|String|Bool)\\b"
+                }
+            ]
+        },
+        "strings": {
+            "patterns": [
+                {
+                    "name": "string.quoted.double.gsc",
+                    "begin": "\"",
+                    "end": "\"",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.gsc",
+                            "match": "\\\\."
+                        }
+                    ]
+                },
+                {
+                    "name": "string.quoted.single.gsc",
+                    "begin": "'",
+                    "end": "'",
+                    "patterns": [
+                        {
+                            "name": "constant.character.escape.gsc",
+                            "match": "\\\\."
+                        }
+                    ]
+                }
+            ]
+        },
+        "functions": {
+            "name": "entity.name.function.gsc",
+            "match": "\\b(?:[a-z_]\\w*\\s*(?=[\\(<])|[A-Z]\\w*\\s*(?=\\())"
+        },
+        "numbers": {
+            "patterns": [
+                {
+                    "name": "constant.numeric.float.gsc",
+                    "match": "\\b\\d+(?:_\\d+)*\\.\\d+(?:_\\d+)*(?:[eE][+-]?\\d+(?:_\\d+)*)?[fF]?\\b"
+                },
+                {
+                    "name": "constant.numeric.float.leading-dot.gsc",
+                    "match": "\\b\\.\\d+(?:_\\d+)*(?:[eE][+-]?\\d+(?:_\\d+)*)?[fF]?\\b"
+                },
+                {
+                    "name": "constant.numeric.hex.gsc",
+                    "match": "\\b0x[0-9A-Fa-f]+(?:_[0-9A-Fa-f]+)*\\b"
+                },
+                {
+                    "name": "constant.numeric.binary.gsc",
+                    "match": "\\b0b[01]+(?:_[01]+)*\\b"
+                },
+                {
+                    "name": "constant.numeric.octal.gsc",
+                    "match": "\\b0o[0-7]+(?:_[0-7]+)*\\b"
+                },
+                {
+                    "name": "constant.numeric.integer.gsc",
+                    "match": "\\b\\d+(?:_\\d+)*([uU])?\\b",
+                    "captures": {
+                        "1": {
+                            "name": "keyword.other.unit.suffix.integer.gsc"
+                        }
+                    }
+                }
+            ]
+        },
+        "punctuation": {
+            "patterns": [
+                {
+                    "name": "punctuation.separator.double-colon.gsc",
+                    "match": "::"
+                },
+                {
+                    "name": "punctuation.separator.colon.gsc",
+                    "match": ":"
+                },
+                {
+                    "name": "punctuation.separator.comma.gsc",
+                    "match": ","
+                },
+                {
+                    "name": "punctuation.access.pointer.gsc",
+                    "match": "->"
+                },
+                {
+                    "name": "punctuation.access.dot.gsc",
+                    "match": "\\."
+                },
+                {
+                    "name": "punctuation.terminator.semicolon.gsc",
+                    "match": ";"
+                },
+                {
+                    "name": "storage.modifier.pointer.gsc",
+                    "match": "\\*"
+                },
+                {
+                    "name": "keyword.operator.address-of.gsc",
+                    "match": "&"
+                },
+                {
+                    "name": "keyword.operator.optional.gsc",
+                    "match": "\\?"
+                },
+                {
+                    "name": "punctuation.definition.typeparameters.gsc",
+                    "match": "[<>]"
+                }
+            ]
+        },
+        "comments": {
+            "patterns": [
+                {
+                    "name": "comment.line.gsc",
+                    "match": "//.*"
+                },
+                {
+                    "name": "comment.block.gsc",
+                    "begin": "/\\*",
+                    "beginCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.comment.begin.gsc"
+                        }
+                    },
+                    "end": "\\*/",
+                    "endCaptures": {
+                        "0": {
+                            "name": "punctuation.definition.comment.end.gsc"
+                        }
+                    }
+                }
+            ]
+        },
+        "attributes": {
+            "name": "keyword.operator.gsc",
+            "match": "@[A-Za-z]+(\\([^()]*\\))?(,\\s*[A-Za-z]+(\\([^()]*\\))?)*"
+        }
+    },
+    "scopeName": "source.gsc"
+}
